@@ -1,0 +1,27 @@
+{% extends 'blog/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-5 text-center">
+                <h1 class="mb-4">💬 在线聊天室</h1>
+                <p class="text-muted mb-4">输入房间名和昵称，开始畅聊！</p>
+                
+                <form method="post" action="{% url 'chat:index' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <input type="text" name="room_name" class="form-control form-control-lg" placeholder="房间名 (例如: general)" required>
+                    </div>
+                    <div class="mb-4">
+                        <input type="text" name="nickname" class="form-control form-control-lg" placeholder="你的昵称" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">加入房间</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

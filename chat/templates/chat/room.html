@@ -1,0 +1,221 @@
+{% extends 'blog/base.html' %}
+
+{% block content %}
+<div class="container-fluid" style="height: calc(100vh - 200px);">
+    <div class="row h-100">
+        <div class="col-md-12 h-100 d-flex flex-column">
+            <div class="card flex-grow-1 shadow-sm border-0 mb-3">
+                <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"># {{ room_name }}</h5>
+                    <span class="badge bg-secondary">{{ nickname }}</span>
+                </div>
+                <div class="card-body overflow-auto" id="chat-messages" style="background-color: var(--bs-body-bg);">
+                    <!-- Messages will appear here -->
+                </div>
+            </div>
+            
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-2">
+                    <!-- Image Preview Area -->
+                    <div id="image-preview-container" class="mb-2 d-none position-relative" style="width: fit-content;">
+                        <img id="image-preview" src="" alt="Preview" class="rounded border" style="max-height: 100px;">
+                        <button type="button" class="btn-close position-absolute top-0 end-0 bg-white rounded-circle p-1 m-1 shadow-sm" aria-label="Close" onclick="clearImage()"></button>
+                    </div>
+
+                    <form id="chat-form" class="d-flex gap-2 align-items-center">
+                        <!-- File Input -->
+                        <input type="file" id="image-input" accept="image/*" class="d-none" onchange="handleImageSelect(this)">
+                        <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('image-input').click()" title="发送图片">
+                            <i class="bi bi-image"></i>
+                        </button>
+                        
+                        <input type="text" id="message-input" class="form-control" placeholder="输入消息 (支持 Markdown & LaTeX)..." autocomplete="off">
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" onclick="showPreview(document.getElementById('message-input').value)">预览</button>
+                        <button type="submit" class="btn btn-primary px-4 text-nowrap">发送</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const roomName = "{{ room_name }}";
+    const nickname = "{{ nickname }}";
+    const messagesDiv = document.getElementById('chat-messages');
+    const chatForm = document.getElementById('chat-form');
+    const messageInput = document.getElementById('message-input');
+    const imageInput = document.getElementById('image-input');
+    const previewContainer = document.getElementById('image-preview-container');
+    const previewImage = document.getElementById('image-preview');
+    let lastId = 0;
+
+    function handleImageSelect(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                previewImage.src = e.target.result;
+                previewContainer.classList.remove('d-none');
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function clearImage() {
+        imageInput.value = '';
+        previewContainer.classList.add('d-none');
+        previewImage.src = '';
+    }
+
+    function quoteMessage(targetNickname, content) {
+        // Format the content for quoting (add > to each line)
+        const formattedContent = content.split('\n').map(line => `> ${line}`).join('\n');
+        const quoteBlock = `> **${targetNickname}**:\n${formattedContent}\n\n`;
+        
+        messageInput.value = quoteBlock + messageInput.value;
+        messageInput.focus();
+    }
+
+    function appendMessage(msg) {
+        const div = document.createElement('div');
+        const isMe = msg.nickname === nickname;
+        
+        div.className = `d-flex mb-2 ${isMe ? 'justify-content-end' : 'justify-content-start'}`;
+        
+        const contentDiv = document.createElement('div');
+        contentDiv.className = `p-2 rounded-3 ${isMe ? 'bg-primary text-white' : 'bg-body-secondary text-body'}`;
+        contentDiv.style.maxWidth = '70%';
+        
+        // Header with nickname and quote button
+        const header = document.createElement('div');
+        header.className = `d-flex justify-content-between align-items-center mb-1 gap-2 ${isMe ? 'text-white-50' : 'text-muted'}`;
+        
+        const nameSpan = document.createElement('small');
+        nameSpan.innerText = msg.nickname;
+        
+        // Quote button icon
+        const quoteBtn = document.createElement('i');
+        quoteBtn.className = 'bi bi-reply-fill opacity-50';
+        quoteBtn.style.cursor = 'pointer';
+        quoteBtn.title = '引用此消息';
+        // Add hover effect via inline style or class if needed, but opacity change is subtle enough
+        quoteBtn.onmouseover = () => quoteBtn.classList.remove('opacity-50');
+        quoteBtn.onmouseout = () => quoteBtn.classList.add('opacity-50');
+        quoteBtn.onclick = () => quoteMessage(msg.nickname, msg.content);
+        
+        header.appendChild(nameSpan);
+        header.appendChild(quoteBtn);
+        
+        const text = document.createElement('div');
+        // Use global renderMarkdown function
+        text.innerHTML = renderMarkdown(msg.content);
+        
+        contentDiv.appendChild(header);
+        
+        // Render Image if exists
+        if (msg.image_url) {
+            const imgContainer = document.createElement('div');
+            imgContainer.className = 'mb-2';
+            const img = document.createElement('img');
+            img.src = msg.image_url;
+            img.className = 'img-fluid rounded';
+            img.style.maxHeight = '300px';
+            img.loading = 'lazy';
+            // Click to view full size (simple implementation)
+            img.style.cursor = 'pointer';
+            img.onclick = () => window.open(msg.image_url, '_blank');
+            
+            imgContainer.appendChild(img);
+            contentDiv.appendChild(imgContainer);
+        }
+
+        contentDiv.appendChild(text);
+        div.appendChild(contentDiv);
+        messagesDiv.appendChild(div);
+        
+        // Render LaTeX Math (renderMarkdown restores math blocks, but doesn't render them)
+        if (window.renderMathInElement) {
+            renderMathInElement(text, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\\(', right: '\\)', display: false},
+                    {left: '\\[', right: '\\]', display: true}
+                ],
+                throwOnError: false
+            });
+        }
+        
+        // Auto scroll to bottom
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    async function fetchMessages() {
+        try {
+            const response = await fetch(`/chat/api/messages/${roomName}/?last_id=${lastId}`);
+            const data = await response.json();
+            
+            if (data.messages.length > 0) {
+                data.messages.forEach(msg => {
+                    appendMessage(msg);
+                    lastId = Math.max(lastId, msg.id);
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching messages:', error);
+        }
+    }
+
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const content = messageInput.value.trim();
+        const imageFile = imageInput.files[0];
+        
+        if (!content && !imageFile) return;
+
+        try {
+            let body;
+            let headers = {
+                'X-CSRFToken': '{{ csrf_token }}'
+            };
+
+            if (imageFile) {
+                // Use FormData for image upload
+                const formData = new FormData();
+                formData.append('room_name', roomName);
+                formData.append('nickname', nickname);
+                formData.append('content', content);
+                formData.append('image', imageFile);
+                body = formData;
+                // Don't set Content-Type header, let browser set it with boundary
+            } else {
+                // Use JSON for text only
+                headers['Content-Type'] = 'application/json';
+                body = JSON.stringify({
+                    room_name: roomName,
+                    nickname: nickname,
+                    content: content
+                });
+            }
+
+            const response = await fetch('/chat/api/send/', {
+                method: 'POST',
+                headers: headers,
+                body: body
+            });
+            
+            if (response.ok) {
+                messageInput.value = '';
+                clearImage(); // Clear image selection
+                fetchMessages(); // Immediate fetch
+            }
+        } catch (error) {
+            console.error('Error sending message:', error);
+        }
+    });
+
+    // Poll every 1 second
+    setInterval(fetchMessages, 1000);
+    fetchMessages(); // Initial load
+</script>
+{% endblock %}

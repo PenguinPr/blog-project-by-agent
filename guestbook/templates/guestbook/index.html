@@ -1,0 +1,95 @@
+{% extends 'blog/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm mb-4 border-0">
+            <div class="card-body p-4 bg-body-tertiary rounded-3">
+                <h2 class="mb-4 text-center">📝 留言板</h2>
+                <form method="post" class="mb-4">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        {{ form.nickname }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.content }}
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary flex-grow-1" onclick="showPreview(document.querySelector('textarea[name=content]').value)">预览</button>
+                        <button type="submit" class="btn btn-primary flex-grow-1">发布留言</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="messages-list">
+            {% for message in messages %}
+            <div class="card mb-3 border-0 shadow-sm" id="message-{{ message.pk }}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="card-title mb-0 text-primary fw-bold">{{ message.nickname }}</h5>
+                        <small class="text-muted">{{ message.created_at|date:"Y-m-d H:i" }}</small>
+                    </div>
+                    <div class="card-text js-markdown">{{ message.content }}</div>
+                    
+                    <div class="mt-3 d-flex align-items-center flex-wrap gap-2">
+                        <a href="{% url 'guestbook:like_message' message.pk %}" class="btn btn-sm btn-outline-danger text-decoration-none">
+                            ❤️ {{ message.likes_count }}
+                        </a>
+                        
+                        <button class="btn btn-sm btn-outline-primary ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#replyForm{{ message.pk }}" aria-expanded="false" aria-controls="replyForm{{ message.pk }}">
+                            💬 我要回复
+                        </button>
+                    </div>
+
+                    <div class="collapse mt-3" id="replyForm{{ message.pk }}">
+                        <div class="card card-body border-0 bg-body-tertiary">
+                            <form method="post" action="{% url 'guestbook:add_comment' message.pk %}">
+                                {% csrf_token %}
+                                <div class="mb-2">
+                                    {{ comment_form.nickname }}
+                                </div>
+                                <div class="mb-2">
+                                    {{ comment_form.content }}
+                                </div>
+                                <div class="text-end">
+                                    <button type="submit" class="btn btn-sm btn-primary">提交回复</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    {% if message.comments.count > 0 %}
+                    <div class="mt-3 rounded-3 p-3 bg-body-tertiary">
+                        <div class="vstack gap-2">
+                            {% for comment in message.comments.all|slice:":3" %}
+                                <div class="border-bottom border-secondary-subtle pb-2 last-no-border">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong class="small">{{ comment.nickname }}</strong>
+                                        <small class="text-muted" style="font-size: 0.8em;">{{ comment.created_at|date:"m-d H:i" }}</small>
+                                    </div>
+                                    <div class="text-body-secondary small mt-1 js-markdown">{{ comment.content }}</div>
+                                </div>
+                            {% endfor %}
+                            
+                            {% if message.comments.count > 3 %}
+                                <div class="text-center mt-2">
+                                    <a href="{% url 'guestbook:message_detail' message.pk %}" class="text-decoration-none small fw-bold">
+                                        查看更多回复 (还有 {{ message.comments.count|add:"-3" }} 条) &rarr;
+                                    </a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5">
+                <p>还没有留言，快来抢沙发吧！</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

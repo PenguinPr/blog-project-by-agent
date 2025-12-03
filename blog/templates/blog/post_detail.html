@@ -1,0 +1,64 @@
+{% extends 'blog/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <article class="blog-post mb-5">
+            <h1 class="blog-post-title mb-3">{{ post.title }}</h1>
+            <p class="blog-post-meta text-muted mb-4">
+                {{ post.created_at|date:"Y-m-d H:i" }} by <a href="#" class="text-decoration-none">{{ post.author.username }}</a>
+            </p>
+
+            <div class="blog-post-content mb-5 js-markdown">{{ post.content }}</div>
+            
+            <hr>
+            
+            <div class="d-flex align-items-center mb-4">
+                <form action="{% url 'blog:like_post' post.pk %}" method="POST">
+                    {% csrf_token %}
+                    <button type="submit" name="post_id" value="{{ post.id }}" class="btn {% if is_liked %}btn-danger{% else %}btn-outline-danger{% endif %}">
+                        ❤️ {{ post.total_likes }} Likes
+                    </button>
+                </form>
+            </div>
+        </article>
+
+        <section class="comments-section">
+            <h3 class="mb-4">评论 ({{ comments.count }})</h3>
+            
+            <div class="card mb-4 shadow-sm border-0">
+                <div class="card-body bg-body-tertiary rounded-3">
+                    <h5 class="card-title mb-3">发表评论</h5>
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            {{ comment_form.name }}
+                        </div>
+                        <div class="mb-3">
+                            {{ comment_form.body }}
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-secondary" onclick="showPreview(document.querySelector('textarea[name=body]').value)">预览</button>
+                            <button type="submit" class="btn btn-primary">提交评论</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% for comment in comments %}
+            <div class="card mb-3 border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <h5 class="card-title h6 fw-bold">{{ comment.name }}</h5>
+                        <small class="text-muted">{{ comment.created_on|date:"Y-m-d H:i" }}</small>
+                    </div>
+                    <div class="card-text js-markdown">{{ comment.body }}</div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted">暂无评论。</p>
+            {% endfor %}
+        </section>
+    </div>
+</div>
+{% endblock %}
