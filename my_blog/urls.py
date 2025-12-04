@@ -25,6 +25,7 @@ urlpatterns = [
     path('pixelgen/', include('pixelgen.urls')),
     path('guestbook/', include('guestbook.urls')),
     path('chat/', include('chat.urls')),
+    path('users/', include('users.urls')),
 ]
 
 if settings.DEBUG:

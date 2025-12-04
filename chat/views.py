@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
 from .models import ChatMessage
 import json
 from PIL import Image
@@ -10,19 +11,18 @@ from django.core.files.base import ContentFile
 def index(request):
     if request.method == 'POST':
         room = request.POST.get('room_name')
-        nickname = request.POST.get('nickname')
-        if room and nickname:
-            request.session['nickname'] = nickname
+        if room:
             return redirect('chat:room', room_name=room)
     return render(request, 'chat/index.html')
 
 def room(request, room_name):
-    nickname = request.session.get('nickname', 'Guest')
+    nickname = request.user.username if request.user.is_authenticated else "Guest"
     return render(request, 'chat/room.html', {
         'room_name': room_name,
         'nickname': nickname
     })
 
+@login_required
 @require_POST
 def send_message(request):
     try:
@@ -30,17 +30,17 @@ def send_message(request):
         if request.content_type == 'application/json':
             data = json.loads(request.body)
             room_name = data.get('room_name')
-            nickname = data.get('nickname')
             content = data.get('content')
             image_file = None
         else:
             room_name = request.POST.get('room_name')
-            nickname = request.POST.get('nickname')
             content = request.POST.get('content', '')
             image_file = request.FILES.get('image')
 
-        if not room_name or not nickname:
-            return JsonResponse({'status': 'error', 'message': 'Missing room or nickname'}, status=400)
+        nickname = request.user.username
+
+        if not room_name:
+            return JsonResponse({'status': 'error', 'message': 'Missing room'}, status=400)
             
         if not content and not image_file:
             return JsonResponse({'status': 'error', 'message': 'Empty message'}, status=400)

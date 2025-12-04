@@ -3,12 +3,17 @@ from .models import Message
 from .forms import MessageForm, CommentForm
 from django.http import HttpResponseRedirect
 from django.urls import reverse
+from django.contrib.auth.decorators import login_required
 
 def index(request):
     if request.method == 'POST':
+        if not request.user.is_authenticated:
+            return redirect('users:login')
         form = MessageForm(request.POST)
         if form.is_valid():
-            form.save()
+            message = form.save(commit=False)
+            message.nickname = request.user.username
+            message.save()
             return redirect('guestbook:index')
     else:
         form = MessageForm()
@@ -20,6 +25,7 @@ def index(request):
         'comment_form': CommentForm()
     })
 
+@login_required
 def add_comment(request, pk):
     message = get_object_or_404(Message, pk=pk)
     if request.method == 'POST':
@@ -27,6 +33,7 @@ def add_comment(request, pk):
         if form.is_valid():
             comment = form.save(commit=False)
             comment.message = message
+            comment.nickname = request.user.username
             comment.save()
             return HttpResponseRedirect(reverse('guestbook:index') + f'#message-{pk}')
     return redirect('guestbook:index')
@@ -36,10 +43,13 @@ def message_detail(request, pk):
     comments = message.comments.all()
     
     if request.method == 'POST':
+        if not request.user.is_authenticated:
+            return redirect('users:login')
         form = CommentForm(request.POST)
         if form.is_valid():
             comment = form.save(commit=False)
             comment.message = message
+            comment.nickname = request.user.username
             comment.save()
             return redirect('guestbook:message_detail', pk=pk)
     else:
@@ -51,6 +61,7 @@ def message_detail(request, pk):
         'form': form
     })
 
+@login_required
 def like_message(request, pk):
     message = get_object_or_404(Message, pk=pk)
     # 使用 session 防止重复点赞

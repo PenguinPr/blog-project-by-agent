@@ -22,6 +22,7 @@
                         <button type="button" class="btn-close position-absolute top-0 end-0 bg-white rounded-circle p-1 m-1 shadow-sm" aria-label="Close" onclick="clearImage()"></button>
                     </div>
 
+                    {% if user.is_authenticated %}
                     <form id="chat-form" class="d-flex gap-2 align-items-center">
                         <!-- File Input -->
                         <input type="file" id="image-input" accept="image/*" class="d-none" onchange="handleImageSelect(this)">
@@ -33,6 +34,11 @@
                         <button type="button" class="btn btn-outline-secondary text-nowrap" onclick="showPreview(document.getElementById('message-input').value)">预览</button>
                         <button type="submit" class="btn btn-primary px-4 text-nowrap">发送</button>
                     </form>
+                    {% else %}
+                    <div class="alert alert-info text-center mb-0">
+                        请 <a href="{% url 'users:login' %}?next={{ request.path }}" class="alert-link">登录</a> 后参与聊天。
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -92,19 +98,20 @@
         
         const nameSpan = document.createElement('small');
         nameSpan.innerText = msg.nickname;
+        header.appendChild(nameSpan);
         
         // Quote button icon
-        const quoteBtn = document.createElement('i');
-        quoteBtn.className = 'bi bi-reply-fill opacity-50';
-        quoteBtn.style.cursor = 'pointer';
-        quoteBtn.title = '引用此消息';
-        // Add hover effect via inline style or class if needed, but opacity change is subtle enough
-        quoteBtn.onmouseover = () => quoteBtn.classList.remove('opacity-50');
-        quoteBtn.onmouseout = () => quoteBtn.classList.add('opacity-50');
-        quoteBtn.onclick = () => quoteMessage(msg.nickname, msg.content);
-        
-        header.appendChild(nameSpan);
-        header.appendChild(quoteBtn);
+        if (messageInput) {
+            const quoteBtn = document.createElement('i');
+            quoteBtn.className = 'bi bi-reply-fill opacity-50';
+            quoteBtn.style.cursor = 'pointer';
+            quoteBtn.title = '引用此消息';
+            // Add hover effect via inline style or class if needed, but opacity change is subtle enough
+            quoteBtn.onmouseover = () => quoteBtn.classList.remove('opacity-50');
+            quoteBtn.onmouseout = () => quoteBtn.classList.add('opacity-50');
+            quoteBtn.onclick = () => quoteMessage(msg.nickname, msg.content);
+            header.appendChild(quoteBtn);
+        }
         
         const text = document.createElement('div');
         // Use global renderMarkdown function
@@ -166,53 +173,53 @@
         }
     }
 
-    chatForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const content = messageInput.value.trim();
-        const imageFile = imageInput.files[0];
-        
-        if (!content && !imageFile) return;
-
-        try {
-            let body;
-            let headers = {
-                'X-CSRFToken': '{{ csrf_token }}'
-            };
-
-            if (imageFile) {
-                // Use FormData for image upload
-                const formData = new FormData();
-                formData.append('room_name', roomName);
-                formData.append('nickname', nickname);
-                formData.append('content', content);
-                formData.append('image', imageFile);
-                body = formData;
-                // Don't set Content-Type header, let browser set it with boundary
-            } else {
-                // Use JSON for text only
-                headers['Content-Type'] = 'application/json';
-                body = JSON.stringify({
-                    room_name: roomName,
-                    nickname: nickname,
-                    content: content
-                });
-            }
-
-            const response = await fetch('/chat/api/send/', {
-                method: 'POST',
-                headers: headers,
-                body: body
-            });
+    if (chatForm) {
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const content = messageInput.value.trim();
+            const imageFile = imageInput.files[0];
             
-            if (response.ok) {
-                messageInput.value = '';
-                clearImage(); // Clear image selection
-                fetchMessages(); // Immediate fetch
+            if (!content && !imageFile) return;
+
+            try {
+                let body;
+                let headers = {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                };
+
+                if (imageFile) {
+                    // Use FormData for image upload
+                    const formData = new FormData();
+                    formData.append('room_name', roomName);
+                    formData.append('content', content);
+                    formData.append('image', imageFile);
+                    body = formData;
+                    // Don't set Content-Type header, let browser set it with boundary
+                } else {
+                    // Use JSON for text only
+                    headers['Content-Type'] = 'application/json';
+                    body = JSON.stringify({
+                        room_name: roomName,
+                        content: content
+                    });
+                }
+
+                const response = await fetch('/chat/api/send/', {
+                    method: 'POST',
+                    headers: headers,
+                    body: body
+                });
+                
+                if (response.ok) {
+                    messageInput.value = '';
+                    clearImage(); // Clear image selection
+                    fetchMessages(); // Immediate fetch
+                }
+            } catch (error) {
+                console.error('Error sending message:', error);
             }
-        } catch (error) {
-            console.error('Error sending message:', error);
-        }
-    });
+        });
+    }
 
     // Poll every 1 second
     setInterval(fetchMessages, 1000);

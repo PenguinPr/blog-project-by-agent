@@ -127,9 +127,31 @@
                     <li class="nav-item">
                         <a class="nav-link {% if '/chat/' in request.path %}active{% endif %}" href="/chat/">聊天室</a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if '/admin/' in request.path %}active{% endif %}" href="/admin/">管理后台</a>
-                    </li>
+
+                    <!-- 用户菜单 -->
+                    {% if user.is_authenticated %}
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                                👤 {{ user.username }}
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                {% if user.is_staff %}
+                                <li><a class="dropdown-item" href="/admin/">管理后台</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                {% endif %}
+                                <li>
+                                    <form action="{% url 'users:logout' %}" method="post">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item">退出登录</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'users:login' %}">登录</a>
+                        </li>
+                    {% endif %}
                     
                     <!-- 主题切换按钮 -->
                     <li class="nav-item dropdown">

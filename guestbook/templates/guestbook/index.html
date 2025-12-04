@@ -6,6 +6,7 @@
         <div class="card shadow-sm mb-4 border-0">
             <div class="card-body p-4 bg-body-tertiary rounded-3">
                 <h2 class="mb-4 text-center">📝 留言板</h2>
+                {% if user.is_authenticated %}
                 <form method="post" class="mb-4">
                     {% csrf_token %}
                     <div class="mb-3">
@@ -19,6 +20,11 @@
                         <button type="submit" class="btn btn-primary flex-grow-1">发布留言</button>
                     </div>
                 </form>
+                {% else %}
+                <div class="alert alert-info text-center">
+                    <p class="mb-0">请 <a href="{% url 'users:login' %}?next={{ request.path }}" class="alert-link">登录</a> 后发表留言。</p>
+                </div>
+                {% endif %}
             </div>
         </div>
 
@@ -37,11 +43,14 @@
                             ❤️ {{ message.likes_count }}
                         </a>
                         
+                        {% if user.is_authenticated %}
                         <button class="btn btn-sm btn-outline-primary ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#replyForm{{ message.pk }}" aria-expanded="false" aria-controls="replyForm{{ message.pk }}">
                             💬 我要回复
                         </button>
+                        {% endif %}
                     </div>
 
+                    {% if user.is_authenticated %}
                     <div class="collapse mt-3" id="replyForm{{ message.pk }}">
                         <div class="card card-body border-0 bg-body-tertiary">
                             <form method="post" action="{% url 'guestbook:add_comment' message.pk %}">
@@ -58,6 +67,7 @@
                             </form>
                         </div>
                     </div>
+                    {% endif %}
 
                     {% if message.comments.count > 0 %}
                     <div class="mt-3 rounded-3 p-3 bg-body-tertiary">
